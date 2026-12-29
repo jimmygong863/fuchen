@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand">
+    <svg viewBox="0 0 160 160" class="logo" aria-hidden="true"><rect width="160" height="160" rx="36" fill="#1F7A5C"/>
+      <path d="M38 130 78 70" stroke="#F4EBD0" stroke-width="12" stroke-linecap="round"/>
+      <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M78 70C90 40 110 30 132 28"/><path d="M78 70C95 48 115 42 134 44"/><path d="M78 70C98 58 118 58 132 62"/><path d="M78 70C96 68 114 74 126 82"/></g>
+      <circle cx="30" cy="40" r="5" fill="#F4EBD0"/><circle cx="50" cy="26" r="3" fill="#F4EBD0"/></svg>
+    <div><b data-t="html.title"></b><small data-t="html.slogan"></small></div>
+  </div>
+  <nav id="nav"></nav>
+  <div class="side-foot" id="sideFoot"></div>
+</aside>
+<main id="main">
+  <div id="banner" class="banner hidden"></div>
+  <section id="page"></section>
+</main>
+<div id="busy" class="busy hidden"></div>
+<footer id="status" class="status">
+  <span class="st-dot" id="stDot"></span>
+  <span class="st-title" id="stTitle" data-t="html.ready"></span>
+  <span class="st-step" id="stStep"></span>
+  <span class="st-detail" id="stDetail"></span>
+  <span class="st-bar"><i id="stBar"></i></span>
+  <span class="st-pct" id="stPct"></span>
+  <span class="st-time" id="stTime"></span>
+  <button class="st-stop" id="busyStop" data-t="html.stop"></button>
+</footer>
+<div id="toast" class="toast hidden"></div>
+<div id="modal" class="modal hidden"><div class="modal-box"><h3 id="mTitle"></h3><div id="mBody"></div>
+  <div class="modal-actions"><button class="btn ghost" id="mNo" data-t="html.cancel"></button><button class="btn" id="mYes" data-t="html.ok"></button></div></div></div>
+<script src="lang.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# 运行
+pywebview>=5.0        # Windows 上用系统自带 WebView2（edgechromium）
+pillow>=10.0
+pypdf>=5.0           # 找文件：搜 PDF 里的文字（纯 Python，BSD 许可）
+numpy>=1.26
+# 可选：iPhone 的 HEIC 照片
+pillow-heif>=0.16 ; platform_system == "Windows"

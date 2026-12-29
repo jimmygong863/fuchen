@@ -1,0 +1,19 @@
+.venv/
+.tmp/
+__pycache__/
+*.pyc
+.pytest_cache/
+净盾数据/
+拂尘数据/
+
+# 打包产物与日志（不提交）
+build/
+dist/
+*.exe
+*.log
+smoke.json
+
+# 乱码的旧文件名副本
+宸ヤ綔鏃ュ織.md
+浜や粯璇存槑.md
+鍥炴祴鎶ュ憡.md
