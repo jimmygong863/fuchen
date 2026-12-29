@@ -247,6 +247,10 @@ const page = html => {
   const crumb = c[4].includes(state.page) ? `<a class="crumb" data-crumb="${c[0]}">‹ ${c[1]}</a>` : "";
   $("#page").innerHTML = crumb + html;
   const b = $("[data-crumb]"); if (b) b.onclick = () => go(b.dataset.crumb);
+  document.querySelectorAll("#page [data-url]").forEach(a => a.onclick = async () => {
+    const r = await api("open_url", a.dataset.url);
+    if (r && !r.ok) toast(r.msg);
+  });
 };
 const emptyBox = t => `<div class="empty">${svg("ok")}${esc(t)}</div>`;
 function riskTag(f) {

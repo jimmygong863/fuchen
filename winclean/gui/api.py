@@ -480,6 +480,21 @@ class Api:
     def open_settings(self, name):
         return self._try(lambda: self._be.open_settings(name))
 
+    def open_url(self, url):
+        """在系统默认浏览器里打开网页（关于页的开发者网站链接）。只允许 http/https。"""
+        u = str(url or "").strip()
+        if not u.lower().startswith(("http://", "https://")):
+            return {"ok": False, "msg": tr("gui.api.badurl")}
+        try:
+            if sys.platform == "win32":
+                os.startfile(u)
+            else:
+                import webbrowser
+                webbrowser.open(u)
+            return {"ok": True}
+        except OSError as e:
+            return {"ok": False, "msg": tr("gui.api.openfail", e)}
+
     # ---------- 软件卸载 ----------
     def soft_list(self):
         from ..modules.uninstaller import Uninstaller
