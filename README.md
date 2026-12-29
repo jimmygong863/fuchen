@@ -8,6 +8,14 @@
 
 到 [Releases](https://github.com/jimmygong863/fuchen/releases/latest) 下载 `Fuvo.exe`（拂尘），双击即可运行，无需安装。
 
+v0.7.0 的 `Fuvo.exe` SHA256：
+
+```
+ebae2ca8e3fc618d10e375b19381f9c64e5bba5eb816a0f477d64b084f688ffb
+```
+
+可在 PowerShell 中用 `Get-FileHash Fuvo.exe -Algorithm SHA256` 核对。
+
 ## 功能
 
 - **电脑体检**：汇总各项检查，打 0～100 分；只检查不改动，点“一键修复”才修。
