@@ -6,7 +6,7 @@
 
 ## 下载
 
-到 [Releases](https://github.com/jimmygong863/fuchen/releases/latest) 下载 `拂尘.exe`，双击即可运行，无需安装。
+到 [Releases](https://github.com/jimmygong863/fuchen/releases/latest) 下载 `Fuvo.exe`（拂尘），双击即可运行，无需安装。
 
 ## 功能
 
