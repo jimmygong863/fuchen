@@ -21,7 +21,7 @@ from .. import progress as _P
 
 UNINSTALL_GRACE = 15  # 卸载窗口关掉后再等几秒（有的卸载程序会先退出、再由子进程接着删）
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 
 
 DATA_NAME = "拂尘数据"
