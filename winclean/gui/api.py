@@ -107,14 +107,21 @@ class Api:
         """以管理员身份重新启动自己（弹一次 UAC），成功后关闭当前窗口。"""
         if self._be.name != "windows":
             return {"ok": False, "msg": tr("gui.api.5")}
+        if self._admin():                      # 已经是了：不再多开一个窗口
+            return {"ok": False, "msg": tr("gui.api.isadmin")}
         import ctypes
         if getattr(sys, "frozen", False):
             exe, params = sys.executable, ""
         else:
             exe = sys.executable
             params = " ".join(f'"{a}"' for a in sys.argv)
+        # 新进程会继承环境变量。不能让它沿用这个进程解压出来的临时文件夹，不然退出时删不掉，会弹报错（restart 里也是这样处理）
+        old = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("_PYI") or k == "_MEIPASS2"}
+        os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
         r = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, os.getcwd(), 1)
-        if r <= 32:  # 用户在 UAC 里点了“否”
+        if r <= 32:  # 用户在 UAC 里点了“否”：留在这个窗口，环境改回去
+            del os.environ["PYINSTALLER_RESET_ENVIRONMENT"]
+            os.environ.update(old)
             return {"ok": False, "msg": tr("gui.api.6")}
         threading.Timer(0.5, lambda: os._exit(0)).start()
         return {"ok": True}
@@ -159,11 +166,14 @@ class Api:
         if hasattr(self._be, "save"):
             self._be.save()
 
+    def _admin(self) -> bool:
+        if self._be.name != "windows":
+            return True
+        from ..backend.windows import is_admin
+        return is_admin()
+
     def info(self):
-        admin = True
-        if self._be.name == "windows":
-            from ..backend.windows import is_admin
-            admin = is_admin()
+        admin = self._admin()
         e = self._be.env()
         return {"version": VERSION, "simulated": self._be.is_simulated, "admin": admin,
                 "data_dir": self._data, "user": e.get("USERNAME", ""),
@@ -508,6 +518,154 @@ class Api:
         finally:
             self._busy(False)
 
+    # 进程体检
+    def proc_check(self):
+        from ..modules.proccheck import ProcCheck
+        self._busy(True, tr("modules.proccheck.p1"), stoppable=True)
+        try:
+            c = ProcCheck(self._be)
+            c.scan()
+            self._proc = c
+            return {"ok": True, **c.view()}
+        except _P.Stopped:
+            return {"stopped": True}
+        finally:
+            self._busy(False)
+
+    def proc_last(self):
+        """上一次的结果（电脑体检刚查过的话，点进来直接看）。"""
+        c = getattr(self, "_proc", None)
+        return {"ok": True, **c.view()} if c and c.signed else {"ok": False}
+
+    def proc_sign(self):
+        """核对签名，在后台跑，不挡界面。"""
+        c = getattr(self, "_proc", None)
+        if not c:
+            return {"ok": False}
+        c.sign()
+        return {"ok": True, **c.view()}
+
+    def proc_end(self, rid):
+        c = getattr(self, "_proc", None)
+        try:
+            r = c.end(rid) if c else {"done": 0, "errors": [tr("modules.proccheck.lost")]}
+        except (ValueError, OSError, RuntimeError) as e:
+            return {"ok": False, "msg": str(e)}
+        self._save()
+        if r["errors"]:
+            return {"ok": False, "msg": r["errors"][0]}
+        return {"ok": True, "msg": tr("modules.proccheck.ended", r["done"])}
+
+    def proc_boot_off(self, rid):
+        c = getattr(self, "_proc", None)
+        try:
+            r = c.boot_off(rid, self._backup_dir) if c else {"errors": [tr("modules.proccheck.lost")]}
+        except (ValueError, OSError, RuntimeError) as e:
+            return {"ok": False, "msg": str(e)}
+        self._save()
+        if r.get("errors"):
+            return {"ok": False, "msg": str(r["errors"][0])}
+        return {"ok": True, "msg": tr("modules.proccheck.booted")}
+
+    def proc_defender(self, rid):
+        c = getattr(self, "_proc", None)
+        self._busy(True, tr("modules.proccheck.p3"))
+        try:
+            x = c._row(rid) if c else None
+            r = self._be.defender_scan(x["path"]) if x and x["path"] else "failed"
+        except Exception:  # noqa: BLE001
+            r = "failed"
+        finally:
+            self._busy(False)
+        return {"ok": r == "clean", "state": r, "msg": tr(f"modules.proccheck.scan_{r}")}
+
+    # AI 工具瘦身
+    def ai_scan(self):
+        from ..modules.aitools import AiTools
+        self._busy(True, tr("modules.aitools.p1"), stoppable=True)
+        try:
+            return AiTools(self._be).scan()
+        except _P.Stopped:
+            return {"stopped": True}
+        finally:
+            self._busy(False)
+
+    def ai_projects(self):
+        from ..modules.aiprojects import AiProjects
+        self._busy(True, tr("modules.aitools.p4"), stoppable=True)
+        try:
+            a = AiProjects(self._be)
+            v = a.scan()
+            self._aiproj = a
+            return v
+        except _P.Stopped:
+            return {"stopped": True}
+        finally:
+            self._busy(False)
+
+    def ai_clean(self, ids):
+        from ..modules.aitools import AiTools
+        return self._ai_clean(AiTools(self._be), ids)
+
+    def ai_project_clean(self, ids):
+        a = getattr(self, "_aiproj", None)
+        return self._ai_clean(a, ids) if a else {"ok": False, "msg": tr("modules.aitools.none")}
+
+    def _ai_clean(self, tool, ids):
+        self._busy(True, tr("modules.aitools.p3"))
+        try:
+            r = tool.clean(list(ids))
+            self._save()
+        finally:
+            self._busy(False)
+        msg = [tr("modules.aitools.done", r["done"], r["freed_text"])] if r["done"] else []
+        if r["busy"]:
+            msg.append(tr("modules.aitools.busy", ", ".join(r["busy"])))
+        if r["errors"]:
+            msg.append(tr("modules.aitools.part", len(r["errors"]), "; ".join(r["errors"][:2])))
+        return {**r, "ok": r["done"] > 0, "msg": " ".join(msg) or tr("modules.aitools.none")}
+
+    # 没登记卸载信息的软件
+    def unlisted_list(self):
+        from ..modules.unlisted import UnlistedApps, view
+        self._busy(True, tr("modules.unlisted.p1"), stoppable=True)
+        try:
+            xs = UnlistedApps(self._be).list()
+            self._unlisted = {x["id"]: x for x in xs}
+            return {"items": [view(self._be, x) for x in xs]}
+        except _P.Stopped:
+            return {"stopped": True}
+        finally:
+            self._busy(False)
+
+    def unlisted_uninstall(self, key):
+        from ..modules.unlisted import UnlistedApps
+        x = getattr(self, "_unlisted", {}).get(key)
+        if not x or not x["uninstaller"]:
+            return {"ok": False, "msg": tr("modules.unlisted.gone")}
+        try:
+            UnlistedApps(self._be).uninstall(x)
+        except OSError as e:                   # 包括在系统询问里点了“否”
+            return {"ok": False, "msg": str(e)}
+        return {"ok": True}
+
+    def unlisted_remove(self, key):
+        from ..modules.unlisted import UnlistedApps
+        x = getattr(self, "_unlisted", {}).get(key)
+        if not x:
+            return {"ok": False, "msg": tr("modules.unlisted.gone")}
+        self._busy(True, tr("modules.unlisted.removing", x["name"]))
+        try:
+            r = UnlistedApps(self._be).remove(x, self._backup_dir)
+            self._save()
+        except ValueError as e:
+            return {"ok": False, "msg": str(e)}
+        finally:
+            self._busy(False)
+        if r["done"]:
+            return {"ok": True, "msg": tr("modules.unlisted.removed", x["name"]), "errors": r["errors"]}
+        return {"ok": False, "msg": tr("modules.unlisted.partly", x["name"], "; ".join(r["errors"][:2]))}
+
     def soft_uninstall(self, key):
         """运行软件自带的卸载程序，等它卸完（卸载记录消失）再找残留。
         卸载窗口关了但软件还在（多半点了取消），返回 unsure，让用户自己说卸没卸完。"""
@@ -591,7 +749,11 @@ class Api:
         hp = self._be.host_path(path)
         if not os.path.exists(hp):
             return {"ok": False, "msg": tr("gui.api.48")}
-        self._be.reveal(path, bool(inside) and os.path.isdir(hp))
+        inside = bool(inside) and os.path.isdir(hp)
+        folder = path if inside else path.rstrip("\\").rsplit("\\", 1)[0]
+        if self._be.explorer_blocked(folder + "\\" if folder.endswith(":") else folder):
+            return {"ok": False, "msg": tr("gui.api.locked_defender") if "\\windows defender" in path.lower() else tr("gui.api.locked")}
+        self._be.reveal(path, inside)
         return {"ok": True}
 
     def open_image(self, path):
@@ -633,6 +795,8 @@ class Api:
         try:
             r = run_checkup(self._be, progress=self._prog, data_dir=self._data)
             self._findings.update(r.findings)
+            if r.proc:
+                self._proc = r.proc
             return {"score": r.score, "grade": r.grade, "seconds": round(r.seconds, 1),
                     "connectivity": r.connectivity,
                     "items": [{"key": i.key, "level": i.level, "text": i.text, "deduct": i.deduct} for i in r.items]}
@@ -828,11 +992,24 @@ class Api:
             r["children"] = ds.children(r["root"])
             r["big"] = ds.big_files()
             r["empty"] = sorted(ds.empty)
+            r["usage"] = self._disk_usage_report()
             return r
         except _P.Stopped:
             return {"stopped": True}
         finally:
             self._busy(False)
+
+    def _disk_usage_report(self):
+        """占用排行。扫的是整个盘时，顺便和这个盘实际已用的空间对一下，扫不到的部分单独列出来。"""
+        from ..modules.usage import UsageReport
+        ds, used = self._disk, 0
+        if len(ds.root) == 2:
+            try:
+                du = self._be.disk_usage(ds.root)
+                used = du["total"] - du["free"]
+            except Exception:  # noqa: BLE001
+                used = 0
+        return UsageReport(ds, used, self._admin()).build()
 
     def disk_children(self, path):
         return self._disk.children(path)
@@ -841,7 +1018,7 @@ class Api:
         r = self._disk.recycle(list(paths))
         self._save()
         size, files = self._disk.total()
-        r.update(size=size, files=files, size_text=human_size(size))
+        r.update(size=size, files=files, size_text=human_size(size), usage=self._disk_usage_report())
         return r
 
     def disk_remove_empty(self, paths):

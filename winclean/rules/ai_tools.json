@@ -1,0 +1,1035 @@
+{
+ "schema": 1,
+ "version": "2027.01.02.2",
+ "tools": [
+  {
+   "id": "qoder-cn",
+   "name": "Qoder CN",
+   "vendor": {
+    "zh": "阿里",
+    "en": "Alibaba"
+   },
+   "homes": [
+    "~\\.qoder-cn",
+    "~\\.qoder",
+    "%APPDATA%\\Qoder",
+    "%LOCALAPPDATA%\\Qoder CN",
+    "{install:Qoder CN}"
+   ],
+   "exe": [
+    "qoder cn.exe"
+   ],
+   "electron": "%APPDATA%\\com.qodercn.app.stable",
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "git-copies",
+     "path": "~\\.qoder-cn\\plugins\\data\\qoder-memory\\internal-agent-config\\*\\bin\\git",
+     "kind": "dup",
+     "age": 7,
+     "age_up": 2,
+     "needs": "~\\.qoder-cn\\bin\\git\\mingw64",
+     "note": {
+      "zh": "每次运行都复制一整套 Git，用完没清。只删里面的 Git，对话和账号不动",
+      "en": "A full copy of Git is made on every run and never removed. Only Git is deleted; chats and accounts stay"
+     }
+    },
+    {
+     "id": "old-versions",
+     "path": "{install:Qoder CN}\\.qoder-versions\\*",
+     "kind": "oldver",
+     "keep": 2,
+     "note": {
+      "zh": "升级后留下的旧版本，保留最新的两份",
+      "en": "Old versions left after updates; the newest two are kept"
+     }
+    },
+    {
+     "id": "downloads",
+     "path": "{install:Qoder CN}\\.qoder-update\\downloads\\*",
+     "kind": "installer",
+     "age": 3
+    },
+    {
+     "id": "runs",
+     "path": "~\\.qoder-cn\\logs\\runs\\*",
+     "kind": "log",
+     "age": 7,
+     "level": "review",
+     "note": {
+      "zh": "每次运行的详细记录",
+      "en": "Detailed records of each run"
+     }
+    },
+    {
+     "id": "tmp",
+     "path": "~\\.qoder-cn\\tmp\\*",
+     "kind": "temp",
+     "age": 7,
+     "level": "review"
+    },
+    {
+     "id": "chats",
+     "path": [
+      "~\\.qoder-cn\\projects",
+      "~\\.qoder-cn\\file-history",
+      "~\\.qoder-cn\\memories",
+      "~\\.qoder-cn\\logs\\sessions"
+     ],
+     "kind": "chat"
+    }
+   ],
+   "projects": [
+    {
+     "records": "~\\.qoder-cn\\projects\\*",
+     "read": "cwd",
+     "linked": [
+      "~\\.qoder-cn\\file-history\\{id}",
+      "~\\.qoder-cn\\logs\\sessions\\{name}",
+      "~\\.qoder-cn\\tmp\\{name}"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "workbuddy",
+   "name": "WorkBuddy",
+   "vendor": {
+    "zh": "腾讯",
+    "en": "Tencent"
+   },
+   "homes": [
+    "~\\.workbuddy",
+    "~\\WorkBuddy",
+    "%PROGRAMDATA%\\WorkBuddy"
+   ],
+   "exe": [
+    "workbuddy.exe"
+   ],
+   "updater": "%LOCALAPPDATA%\\@genieworkbuddy-desktop-updater",
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "logs",
+     "path": "~\\.workbuddy\\logs\\*",
+     "kind": "log",
+     "age": 7
+    },
+    {
+     "id": "code-cache",
+     "path": "~\\.workbuddy\\app\\CodeCache",
+     "kind": "cache"
+    },
+    {
+     "id": "npm-leftovers",
+     "path": "~\\.workbuddy\\npm-leftovers",
+     "kind": "temp",
+     "age": 7,
+     "level": "review"
+    },
+    {
+     "id": "binaries",
+     "path": "~\\.workbuddy\\binaries\\*",
+     "kind": "runtime",
+     "level": "show",
+     "note": {
+      "zh": "它自带的 Python 和 Node，删了任务可能跑不起来",
+      "en": "Its own Python and Node; tasks may stop working without them"
+     }
+    },
+    {
+     "id": "tasks",
+     "path": [
+      "~\\WorkBuddy",
+      "~\\.workbuddy\\workspace"
+     ],
+     "kind": "work",
+     "note": {
+      "zh": "各次任务的文件，可能有你的成果",
+      "en": "Files from your tasks; may contain your work"
+     }
+    },
+    {
+     "id": "chats",
+     "path": [
+      "~\\.workbuddy\\projects",
+      "~\\.workbuddy\\blobs",
+      "~\\.workbuddy\\file-history"
+     ],
+     "kind": "chat"
+    }
+   ],
+   "projects": [
+    {
+     "records": "~\\.workbuddy\\projects\\*",
+     "read": "cwd",
+     "linked": [
+      "~\\.workbuddy\\workspace\\sessions\\{id}",
+      "~\\.workbuddy\\file-history\\{id}",
+      "~\\.workbuddy\\changes-detail\\{id}",
+      "~\\.workbuddy\\changes-index\\{id}.json",
+      "~\\.workbuddy\\artifact-index\\{id}.json",
+      "~\\.workbuddy\\file-tree-manifests\\{id}.json"
+     ]
+    },
+    {
+     "folders": "~\\WorkBuddy\\*"
+    }
+   ]
+  },
+  {
+   "id": "codebuddy",
+   "name": "CodeBuddy",
+   "vendor": {
+    "zh": "腾讯",
+    "en": "Tencent"
+   },
+   "homes": [
+    "~\\.codebuddy",
+    "~\\.codebuddycn"
+   ],
+   "exe": [
+    "codebuddy.exe",
+    "codebuddy cn.exe"
+   ],
+   "electron": [
+    "%APPDATA%\\CodeBuddy",
+    "%APPDATA%\\CodeBuddy CN"
+   ],
+   "rules": []
+  },
+  {
+   "id": "yuanbao",
+   "name": {
+    "zh": "腾讯元宝",
+    "en": "Tencent Yuanbao"
+   },
+   "vendor": {
+    "zh": "腾讯",
+    "en": "Tencent"
+   },
+   "homes": [
+    "%LOCALAPPDATA%\\com.tencent.yuanbao",
+    "%APPDATA%\\Tencent\\Yuanbao"
+   ],
+   "exe": [
+    "yuanbao.exe"
+   ],
+   "rules": []
+  },
+  {
+   "id": "trae",
+   "name": "Trae",
+   "vendor": {
+    "zh": "字节跳动",
+    "en": "ByteDance"
+   },
+   "homes": [
+    "~\\.trae",
+    "~\\.trae-cn",
+    "{install:Trae}",
+    "{install:Trae CN}"
+   ],
+   "exe": [
+    "trae.exe",
+    "trae cn.exe"
+   ],
+   "electron": [
+    "%APPDATA%\\Trae",
+    "%APPDATA%\\Trae CN"
+   ],
+   "rules": []
+  },
+  {
+   "id": "doubao",
+   "name": {
+    "zh": "豆包",
+    "en": "Doubao"
+   },
+   "vendor": {
+    "zh": "字节跳动",
+    "en": "ByteDance"
+   },
+   "homes": [
+    "~\\Doubao",
+    "%LOCALAPPDATA%\\Doubao",
+    "%APPDATA%\\Doubao"
+   ],
+   "exe": [
+    "doubao.exe"
+   ],
+   "rules": []
+  },
+  {
+   "id": "kimi",
+   "name": "Kimi",
+   "vendor": {
+    "zh": "月之暗面",
+    "en": "Moonshot AI"
+   },
+   "homes": [
+    "~\\.kimi-code",
+    "~\\.kimi-work",
+    "~\\.kimi-webbridge",
+    "*:\\KimiData",
+    "%LOCALAPPDATA%\\Kimi Computer Use"
+   ],
+   "exe": [
+    "kimi.exe",
+    "kimi-desktop.exe"
+   ],
+   "updater": "%LOCALAPPDATA%\\kimi-desktop-updater",
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "runtime",
+     "path": "*:\\KimiData\\daimon-share\\daimon\\runtime",
+     "kind": "runtime",
+     "level": "show"
+    }
+   ]
+  },
+  {
+   "id": "deepseek",
+   "name": "DeepSeek Harness",
+   "vendor": {
+    "zh": "深度求索",
+    "en": "DeepSeek"
+   },
+   "homes": [
+    "~\\.dsh",
+    "%APPDATA%\\@deepseek-ai",
+    "{install:DeepSeek Harness}"
+   ],
+   "updater": "%LOCALAPPDATA%\\@deepseek-aidsh-desktop-updater",
+   "exe": [
+    "deepseek harness.exe"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "cache",
+     "path": "~\\.dsh\\cache",
+     "kind": "cache",
+     "level": "review",
+     "age": 3
+    },
+    {
+     "id": "runtime",
+     "path": "~\\.dsh\\dsh-runtimes",
+     "kind": "runtime",
+     "level": "show"
+    },
+    {
+     "id": "chats",
+     "path": [
+      "~\\.dsh\\sessions",
+      "~\\.dsh\\attachments"
+     ],
+     "kind": "chat"
+    }
+   ]
+  },
+  {
+   "id": "qianwen",
+   "name": {
+    "zh": "千问",
+    "en": "Qianwen"
+   },
+   "vendor": {
+    "zh": "阿里",
+    "en": "Alibaba"
+   },
+   "homes": [
+    "~\\Qianwen",
+    "%LOCALAPPDATA%\\Qianwen",
+    "%APPDATA%\\Qianwen"
+   ],
+   "exe": [
+    "qianwen.exe"
+   ],
+   "rules": []
+  },
+  {
+   "id": "lingma",
+   "name": {
+    "zh": "通义灵码",
+    "en": "Tongyi Lingma"
+   },
+   "vendor": {
+    "zh": "阿里",
+    "en": "Alibaba"
+   },
+   "homes": [
+    "~\\.lingma"
+   ],
+   "exe": [
+    "lingma.exe"
+   ],
+   "rules": []
+  },
+  {
+   "id": "atomcode",
+   "name": "AtomCode",
+   "vendor": "AtomGit",
+   "homes": [
+    "~\\.atomcode"
+   ],
+   "exe": [
+    "atomcode.exe"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "chats",
+     "path": "~\\.atomcode\\history.json",
+     "kind": "chat"
+    }
+   ]
+  },
+  {
+   "id": "aipy",
+   "name": "AiPy",
+   "vendor": {
+    "zh": "知道创宇",
+    "en": "Knownsec"
+   },
+   "homes": [
+    "~\\.aipyapp",
+    "~\\aipywork"
+   ],
+   "exe": [
+    "aipy.exe",
+    "aipypro.exe"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "work",
+     "path": "~\\aipywork",
+     "kind": "work"
+    }
+   ]
+  },
+  {
+   "id": "comate",
+   "name": {
+    "zh": "文心快码",
+    "en": "Baidu Comate"
+   },
+   "vendor": {
+    "zh": "百度",
+    "en": "Baidu"
+   },
+   "homes": [
+    "~\\.comate",
+    "%APPDATA%\\Comate"
+   ],
+   "exe": [
+    "comate.exe"
+   ],
+   "rules": []
+  },
+  {
+   "id": "coze",
+   "name": {
+    "zh": "扣子",
+    "en": "Coze"
+   },
+   "vendor": {
+    "zh": "字节跳动",
+    "en": "ByteDance"
+   },
+   "homes": [
+    "%APPDATA%\\Coze",
+    "%LOCALAPPDATA%\\Coze"
+   ],
+   "exe": [
+    "coze.exe"
+   ],
+   "rules": []
+  },
+  {
+   "id": "cursor",
+   "name": "Cursor",
+   "vendor": "Anysphere",
+   "homes": [
+    "~\\.cursor",
+    "%LOCALAPPDATA%\\Cursor",
+    "%LOCALAPPDATA%\\cursor-compile-cache",
+    "{install:Cursor}"
+   ],
+   "exe": [
+    "cursor.exe"
+   ],
+   "electron": "%APPDATA%\\Cursor",
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "tmp",
+     "path": "~\\.cursor\\statsig-cache.json.*.tmp",
+     "kind": "temp",
+     "age": 1
+    },
+    {
+     "id": "compile",
+     "path": "%LOCALAPPDATA%\\cursor-compile-cache",
+     "kind": "cache"
+    },
+    {
+     "id": "backup",
+     "path": "%APPDATA%\\Cursor\\User\\globalStorage\\state.vscdb.backup",
+     "kind": "chat",
+     "note": {
+      "zh": "对话数据库的备份，主库坏了要靠它恢复",
+      "en": "Backup of the chat database, needed if the main one breaks"
+     }
+    },
+    {
+     "id": "chats",
+     "path": [
+      "%APPDATA%\\Cursor\\User\\globalStorage\\state.vscdb",
+      "%APPDATA%\\Cursor\\User\\workspaceStorage",
+      "%APPDATA%\\Cursor\\User\\History",
+      "~\\.cursor\\projects",
+      "%LOCALAPPDATA%\\Cursor\\AgentStores"
+     ],
+     "kind": "chat"
+    }
+   ],
+   "projects": [
+    {
+     "records": "%APPDATA%\\Cursor\\User\\workspaceStorage\\*",
+     "read": "workspace"
+    },
+    {
+     "records": "~\\.cursor\\projects\\*"
+    }
+   ]
+  },
+  {
+   "id": "codex",
+   "name": "Codex",
+   "vendor": "OpenAI",
+   "homes": [
+    "~\\.codex",
+    "~\\.cache\\codex-runtimes",
+    "%LOCALAPPDATA%\\OpenAI\\Codex"
+   ],
+   "exe": [
+    "codex.exe",
+    "chatgpt.exe"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "old-runtimes",
+     "path": "~\\.cache\\codex-runtimes\\codex-primary-runtime.previous-*",
+     "kind": "oldver",
+     "age": 7,
+     "needs": "~\\.cache\\codex-runtimes\\codex-primary-runtime",
+     "note": {
+      "zh": "升级后留下的旧运行环境，现用的那份不动",
+      "en": "Old runtimes left after updates; the current one stays"
+     }
+    },
+    {
+     "id": "installs",
+     "path": "~\\.cache\\codex-runtimes\\codex-runtime-install-*",
+     "kind": "installer",
+     "age": 7,
+     "needs": "~\\.cache\\codex-runtimes\\codex-primary-runtime"
+    },
+    {
+     "id": "tmp",
+     "path": "~\\.codex\\.tmp\\*",
+     "kind": "temp",
+     "age": 7,
+     "level": "review"
+    },
+    {
+     "id": "runtime",
+     "path": "~\\.cache\\codex-runtimes\\codex-primary-runtime",
+     "kind": "runtime",
+     "level": "show"
+    },
+    {
+     "id": "chats",
+     "path": [
+      "~\\.codex\\sessions",
+      "~\\.codex\\archived_sessions",
+      "~\\.codex\\thread_history_1.sqlite"
+     ],
+     "kind": "chat"
+    }
+   ]
+  },
+  {
+   "id": "claude-code",
+   "name": "Claude Code",
+   "vendor": "Anthropic",
+   "homes": [
+    "~\\.claude",
+    "%LOCALAPPDATA%\\claude-cli-nodejs"
+   ],
+   "exe": [
+    "claude.exe"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "logs",
+     "path": [
+      "%LOCALAPPDATA%\\claude-cli-nodejs\\Cache\\*",
+      "~\\.claude\\debug\\*"
+     ],
+     "kind": "log",
+     "age": 7,
+     "level": "review"
+    },
+    {
+     "id": "chats",
+     "path": [
+      "~\\.claude\\projects",
+      "~\\.claude\\file-history"
+     ],
+     "kind": "chat"
+    }
+   ],
+   "projects": [
+    {
+     "records": "~\\.claude\\projects\\*",
+     "read": "cwd",
+     "linked": [
+      "~\\.claude\\file-history\\{id}"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "claude",
+   "name": "Claude",
+   "vendor": "Anthropic",
+   "homes": [
+    "%LOCALAPPDATA%\\Claude-Data",
+    "%LOCALAPPDATA%\\AnthropicClaude"
+   ],
+   "exe": [
+    "claude.exe"
+   ],
+   "electron": "%APPDATA%\\Claude",
+   "rules": []
+  },
+  {
+   "id": "gemini",
+   "name": "Gemini CLI",
+   "vendor": "Google",
+   "homes": [
+    "~\\.gemini"
+   ],
+   "rules": [
+    {
+     "id": "chats",
+     "path": "~\\.gemini\\tmp",
+     "kind": "chat"
+    }
+   ]
+  },
+  {
+   "id": "antigravity",
+   "name": "Antigravity",
+   "vendor": "Google",
+   "homes": [
+    "%LOCALAPPDATA%\\Programs\\antigravity"
+   ],
+   "exe": [
+    "antigravity.exe"
+   ],
+   "electron": "%APPDATA%\\Antigravity",
+   "updater": "%LOCALAPPDATA%\\antigravity-updater",
+   "verified": "2027-01-02",
+   "rules": []
+  },
+  {
+   "id": "grok",
+   "name": "Grok",
+   "vendor": "xAI",
+   "homes": [
+    "~\\.grok",
+    "~\\.grokbot"
+   ],
+   "exe": [
+    "grok bot.exe",
+    "grok.exe"
+   ],
+   "electron": "%APPDATA%\\Grok Bot",
+   "updater": "%LOCALAPPDATA%\\sand-updater",
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "daemon",
+     "path": "~\\.grok\\agent-host-daemon",
+     "kind": "runtime",
+     "level": "show"
+    }
+   ]
+  },
+  {
+   "id": "freebuff",
+   "name": "Freebuff",
+   "vendor": "Codebuff",
+   "homes": [
+    "~\\.freebuff",
+    "~\\.config\\freebuff-desktop",
+    "%LOCALAPPDATA%\\Programs\\@codebufffreebuff-desktop",
+    "%LOCALAPPDATA%\\Freebuff"
+   ],
+   "exe": [
+    "freebuff.exe"
+   ],
+   "electron": "%APPDATA%\\Freebuff",
+   "updater": "%LOCALAPPDATA%\\@codebufffreebuff-desktop-updater",
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "worktrees",
+     "path": "~\\.freebuff\\worktrees",
+     "kind": "work"
+    }
+   ]
+  },
+  {
+   "id": "openhands",
+   "name": "OpenHands",
+   "vendor": "All Hands AI",
+   "homes": [
+    "~\\.openhands"
+   ],
+   "rules": []
+  },
+  {
+   "id": "goose",
+   "name": "Goose",
+   "vendor": "Block",
+   "homes": [
+    "~\\.config\\goose",
+    "%APPDATA%\\Block\\goose",
+    "*:\\GooseAI"
+   ],
+   "exe": [
+    "goose.exe"
+   ],
+   "electron": "%APPDATA%\\Goose",
+   "rules": []
+  },
+  {
+   "id": "orca",
+   "name": "Orca",
+   "vendor": "",
+   "homes": [
+    "~\\.orca"
+   ],
+   "exe": [
+    "orca.exe"
+   ],
+   "updater": "%LOCALAPPDATA%\\orca-updater",
+   "verified": "2027-01-02",
+   "rules": []
+  },
+  {
+   "id": "windsurf",
+   "name": "Windsurf",
+   "vendor": "Codeium",
+   "homes": [
+    "~\\.codeium",
+    "~\\.windsurf"
+   ],
+   "exe": [
+    "windsurf.exe"
+   ],
+   "electron": "%APPDATA%\\Windsurf",
+   "rules": []
+  },
+  {
+   "id": "copilot",
+   "name": "GitHub Copilot",
+   "vendor": "GitHub",
+   "homes": [
+    "~\\.copilot"
+   ],
+   "rules": []
+  },
+  {
+   "id": "ollama",
+   "name": "Ollama",
+   "vendor": "Ollama",
+   "homes": [
+    "~\\.ollama",
+    "%LOCALAPPDATA%\\Ollama"
+   ],
+   "exe": [
+    "ollama.exe",
+    "ollama app.exe"
+   ],
+   "rules": [
+    {
+     "id": "models",
+     "path": "~\\.ollama\\models",
+     "kind": "model"
+    }
+   ]
+  },
+  {
+   "id": "lmstudio",
+   "name": "LM Studio",
+   "vendor": "LM Studio",
+   "homes": [
+    "~\\.lmstudio",
+    "~\\.cache\\lm-studio"
+   ],
+   "exe": [
+    "lm studio.exe"
+   ],
+   "rules": [
+    {
+     "id": "models",
+     "path": [
+      "~\\.lmstudio\\models",
+      "~\\.cache\\lm-studio\\models"
+     ],
+     "kind": "model"
+    }
+   ]
+  },
+  {
+   "id": "huggingface",
+   "name": {
+    "zh": "Hugging Face 模型",
+    "en": "Hugging Face models"
+   },
+   "vendor": "Hugging Face",
+   "homes": [
+    "~\\.cache\\huggingface"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "models",
+     "path": "~\\.cache\\huggingface\\hub\\models--*",
+     "kind": "model",
+     "note": {
+      "zh": "删了以后，用到它的软件会重新下载",
+      "en": "Apps that need them will download them again"
+     }
+    }
+   ]
+  },
+  {
+   "id": "whisper",
+   "name": {
+    "zh": "Whisper 语音模型",
+    "en": "Whisper speech models"
+   },
+   "vendor": "OpenAI",
+   "homes": [
+    "~\\.cache\\whisper"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "models",
+     "path": "~\\.cache\\whisper\\*.pt",
+     "kind": "model"
+    }
+   ]
+  },
+  {
+   "id": "modelscope",
+   "name": {
+    "zh": "魔搭模型",
+    "en": "ModelScope models"
+   },
+   "vendor": {
+    "zh": "阿里",
+    "en": "Alibaba"
+   },
+   "homes": [
+    "~\\.cache\\modelscope",
+    "~\\.modelscope"
+   ],
+   "rules": [
+    {
+     "id": "models",
+     "path": "~\\.cache\\modelscope\\hub\\models\\*\\*",
+     "kind": "model"
+    }
+   ]
+  },
+  {
+   "id": "uv",
+   "name": {
+    "zh": "uv 下载缓存",
+    "en": "uv download cache"
+   },
+   "vendor": "Astral",
+   "homes": [
+    "%LOCALAPPDATA%\\uv",
+    "*:\\uv-cache",
+    "*:\\uv_cache",
+    "*:\\*\\uv\\cache"
+   ],
+   "exe": [
+    "uv.exe"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "cache",
+     "path": [
+      "%LOCALAPPDATA%\\uv\\cache",
+      "*:\\uv-cache",
+      "*:\\uv_cache",
+      "*:\\*\\uv\\cache"
+     ],
+     "kind": "pkg",
+     "level": "review",
+     "has": [
+      "CACHEDIR.TAG",
+      "archive-v*"
+     ],
+     "note": {
+      "zh": "装过的 Python 包的副本。和项目共用的文件删了不腾空间，实际腾出的可能少一些",
+      "en": "Copies of Python packages. Files shared with projects free no space, so the real gain may be smaller"
+     }
+    }
+   ]
+  },
+  {
+   "id": "npm",
+   "name": {
+    "zh": "npm 下载缓存",
+    "en": "npm download cache"
+   },
+   "vendor": "npm",
+   "homes": [
+    "%LOCALAPPDATA%\\npm-cache"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "cache",
+     "path": [
+      "%LOCALAPPDATA%\\npm-cache\\_cacache",
+      "%LOCALAPPDATA%\\npm-cache\\_npx"
+     ],
+     "kind": "pkg",
+     "note": {
+      "zh": "装过的软件包的副本，删了以后用到时会重新下载",
+      "en": "Copies of downloaded packages; fetched again when needed"
+     }
+    },
+    {
+     "id": "logs",
+     "path": "%LOCALAPPDATA%\\npm-cache\\_logs\\*",
+     "kind": "log",
+     "age": 7
+    }
+   ]
+  },
+  {
+   "id": "pip",
+   "name": {
+    "zh": "pip 下载缓存",
+    "en": "pip download cache"
+   },
+   "vendor": "PyPA",
+   "homes": [
+    "%LOCALAPPDATA%\\pip"
+   ],
+   "verified": "2027-01-02",
+   "rules": [
+    {
+     "id": "cache",
+     "path": [
+      "%LOCALAPPDATA%\\pip\\cache\\http*",
+      "%LOCALAPPDATA%\\pip\\cache\\wheels"
+     ],
+     "kind": "pkg",
+     "note": {
+      "zh": "装过的软件包的副本，删了以后用到时会重新下载",
+      "en": "Copies of downloaded packages; fetched again when needed"
+     }
+    }
+   ]
+  }
+ ],
+ "hints": [
+  "(^|[-_. ])(ai|llm|agents?|mcp|gpt|copilot|claw|codebuff)([-_. ]|$)",
+  "claude|codex|gemini|qwen|tongyi|deepseek|zhipu|chatglm|minimax|hailuo|stepfun|moonshot|openclaw|clawd|comfyui|stable-diffusion|anythingllm|cherry ?studio|chatbox|superagent|windsurf|aider|opencode",
+  "智能体|大模型|智谱|清言|通义|秘塔|讯飞星火"
+ ],
+ "rebuild": [
+  {
+   "id": "node",
+   "dir": "node_modules",
+   "beside": "package.json"
+  },
+  {
+   "id": "venv",
+   "inside": "pyvenv.cfg",
+   "only": [
+    "pyvenv.cfg",
+    "scripts",
+    "lib",
+    "lib64",
+    "include",
+    "bin",
+    "share",
+    "etc",
+    "man",
+    "doc",
+    ".gitignore",
+    ".lock",
+    "cachedir.tag"
+   ]
+  },
+  {
+   "id": "pycache",
+   "dir": "__pycache__"
+  },
+  {
+   "id": "pytest",
+   "dir": ".pytest_cache"
+  },
+  {
+   "id": "mypy",
+   "dir": ".mypy_cache"
+  },
+  {
+   "id": "ruff",
+   "dir": ".ruff_cache"
+  },
+  {
+   "id": "next",
+   "dir": ".next",
+   "beside": "package.json"
+  },
+  {
+   "id": "cargo",
+   "dir": "target",
+   "beside": "cargo.toml"
+  },
+  {
+   "id": "gradle",
+   "dir": ".gradle",
+   "beside": [
+    "build.gradle*",
+    "settings.gradle*"
+   ]
+  }
+ ],
+ "rebuild_skip": [
+  "^(releases?|dist|publish|portable|installer|deploy|runtime)$",
+  ".*(backup|_bak|\\.bak|green|备份|发布|成品|绿色版).*"
+ ]
+}

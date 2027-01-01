@@ -161,7 +161,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest && e.target.closest("[data-rv]");
   if (!b) return;
   e.preventDefault(); e.stopPropagation();  // 不触发所在行的勾选、展开、切换删除
-  try { const r = await api("reveal", b.dataset.rv, !!b.dataset.in); if (!r.ok) toast(r.msg); }
+  try { const r = await api("reveal", b.dataset.rv, !!b.dataset.in); if (!r.ok) toast(r.msg, 9000); }
   catch (err) { toast(T("web.16") + err.message); }
 }, true);
 /* 功能按大类放：左边只列大类，点进去是这一类的工具卡片。同一个工具在“遇到问题”里也能按症状找到。 */
@@ -187,10 +187,12 @@ const TOOLS = {
   cmove: [T("web.51"), T("web.52"), "truck", "#0ea5e9,#0f766e"],
   junk: [T("web.53"), T("web.54"), "junk", "#22c55e,#16a34a"],
   slim: [T("web.55"), T("web.56"), "slim", "#84cc16,#4d7c0f"],
+  aislim: [T("web.ai.name"), T("web.ai.desc"), "slim", "#6366f1,#0891b2"],
   uninst: [T("web.57"), T("web.58"), "trash", "#a855f7,#7e22ce"],
   leftovers: [T("web.59"), T("web.60"), "box", "#8b5cf6,#6d28d9"],
   startup: [T("web.61"), T("web.62"), "boot", "#f59e0b,#ea580c"],
   bootspeed: [T("web.63"), T("web.64"), "speed", "#fb923c,#dc2626"],
+  proccheck: [T("web.pc.name"), T("web.pc.desc"), "search", "#0891b2,#1d4ed8"],
   services: [T("web.65"), T("web.66"), "gear", "#64748b,#334155"],
   registry: [T("web.67"), T("web.68"), "reg", "#8b5cf6,#6d28d9"],
   sysrepair: [T("web.69"), T("web.70"), "fixs", "#ef4444,#b91c1c"],
@@ -215,11 +217,11 @@ const CATS = [
   ["problems", T("web.102"), "aid", T("web.103"), []],
   ["search", T("web.104"), "search", "", []],
   ["c_clean", T("web.105"), "junk", T("web.106"),
-    ["cmove", "slowpc", "junk", "imclean", "slim", "uninst", "leftovers", "startup", "bootspeed", "services", "registry"]],
+    ["cmove", "slowpc", "junk", "imclean", "slim", "aislim", "uninst", "leftovers", "startup", "bootspeed", "services", "registry"]],
   ["c_net", T("web.107"), "net", T("web.108"), ["wifi", "network", "speedtest", "lanfix"]],
   ["c_media", T("web.109"), "speaker", T("web.110"), ["sound", "camera", "display"]],
   ["c_device", T("web.111"), "printer", T("web.112"), ["printer", "kbfix", "btfix", "usbfix"]],
-  ["c_fix", T("web.69"), "fixs", T("web.113"), ["pcfix", "sysset", "sysrepair", "fixtools", "contextmenu"]],
+  ["c_fix", T("web.69"), "fixs", T("web.113"), ["proccheck", "pcfix", "sysset", "sysrepair", "fixtools", "contextmenu"]],
   ["c_quiet", T("web.114"), "bell", T("web.115"), ["tweaks", "popup", "browser", "privacy"]],
   ["c_file", T("web.116"), "disk", T("web.117"), ["undelete", "disk", "desktop", "dupfile", "dupimg", "shred", "datasafe"]],
   ["c_power", T("web.118"), "moon", T("web.119"), ["power", "shuttimer", "pcinfo"]],
@@ -484,6 +486,7 @@ VIEWS.slim = async function () {
         <div class="r">${i.actions.map((a, k) => `<button class="btn sm ${["hib_reduced", "hib_on", "comp_analyze", "comp_clean"].includes(a[0]) ? "" : "ghost"}" data-act="${a[0]}">${esc(a[1])}</button>`).join(" ")}</div></div>`).join(""), r.switches.map(t => `<div class="item"><div class="grow">
         <div class="t">${esc(t.title)}${t.reverted ? T("web.243") : ""}</div><div class="d">${esc(t.desc)}</div></div>
         <label class="sw"><input type="checkbox" data-tw="${t.id}" ${t.on ? "checked" : ""}><i></i></label></div>`).join(""));
+    $("#res").insertAdjacentHTML("afterbegin", `<div class="card"><div class="item"><div class="grow"><div class="t">${T("web.use.slim")}</div><div class="d">${T("web.use.slimd")}</div></div><div class="r"><button class="btn sm" data-go="disk#scan">${T("web.use.slimb")}</button></div></div></div>`);
     document.querySelectorAll("#res [data-go]").forEach(e => e.onclick = () => go(e.dataset.go));
     document.querySelectorAll("[data-tw]").forEach(s => s.onchange = async () => {
       const res = await api("tweak_set", s.dataset.tw, s.checked);
@@ -504,6 +507,82 @@ VIEWS.slim = async function () {
     });
   };
   await draw();
+};
+
+/* AI 工具瘦身：规则库说东西在哪，能不能清由后端把关 */
+VIEWS.aislim = async function () {
+  page(T("web.ai.page"));
+  let d = null;
+  const pick = new Set();
+  const all = () => d.tools.flatMap(t => t.rows.map(r => ({...r, tool: t})));
+  const sum = () => all().filter(r => pick.has(r.id)).reduce((a, r) => a + r.size, 0);
+  const size = n => n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : (n / 1048576).toFixed(0) + " MB";
+  const btn = () => { $("#aiclean").disabled = !pick.size; $("#aiclean").textContent = pick.size ? T("web.ai.pick", size(sum())) : T("web.ai.pick", 0); };
+  const row = (t, r) => `<div class="item">${r.level === "show" ? "" : `<input type="checkbox" data-ai="${esc(r.id)}" ${pick.has(r.id) ? "checked" : ""} ${t.running ? "disabled" : ""}>`}
+    <div class="grow"><div class="t">${T(`web.ai.k.${r.kind}`)}<span class="tag ${r.level === "clean" ? "grn" : r.level === "review" ? "blu" : "gry"}">${T(`web.ai.${r.level}`)}</span></div>
+      ${r.note ? `<div class="d">${esc(r.note)}</div>` : ""}${r.why && r.why !== "private" ? `<div class="d">${T(`web.ai.why.${r.why}`)}</div>` : ""}
+      ${r.count > 1 ? `<details class="d"><summary>${T("web.ai.places", r.count)} · ${T("web.ai.where")}</summary>${r.paths.map(p => `<div>${esc(p)}</div>`).join("")}</details>` : `<div class="d">${esc(r.paths[0])}</div>`}</div>
+    ${rv(r.paths[0])}<div class="r">${r.size_text}</div></div>`;
+  const draw = () => {
+    $("#res").innerHTML = !d.tools.length ? emptyBox(T("web.ai.none")) : `<div class="card"><b>${T("web.ai.sum", d.tools.length, d.size_text)}</b><div class="muted small">${T("web.ai.sums", d.clean_text, d.review_text, d.version, d.known)}</div></div>` +
+      d.tools.map(t => `<div class="card"><div class="row"><div class="grow"><b>${esc(t.name)}</b> <span class="muted small">${esc(t.vendor)}</span>${t.running ? `<span class="tag red">${T("web.ai.run")}</span>` : ""}
+        <div class="muted small">${esc(t.homes[0])}</div></div>${rv(t.homes[0], true)}<b>${t.size_text}</b></div>${t.rows.length ? `<div class="list">${t.rows.map(r => row(t, r)).join("")}</div>` : `<p class="muted small">${T("web.ai.nothing")}</p>`}</div>`).join("") +
+      (d.unknown.length ? `<div class="card"><b>${T("web.ai.un", d.unknown.length)}</b><p class="muted small">${T("web.ai.uns")}</p><div class="list">${d.unknown.map(x => `<div class="item"><div class="grow"><div class="t">${esc(x.name)}</div><div class="d">${esc(x.path)}</div></div>${rv(x.path, true)}<div class="r">${x.size_text}</div></div>`).join("")}</div></div>` : "");
+    document.querySelectorAll("[data-ai]").forEach(c => c.onchange = () => { c.checked ? pick.add(c.dataset.ai) : pick.delete(c.dataset.ai); btn(); });
+    btn();
+  };
+  /* 按项目看：只有“能重新生成的”和“工具留下的记录”能勾，默认都不勾 */
+  let mode = "tool", pj = null, days = 0, gone = false, byTime = false, shown = 50;
+  const ppick = new Set();
+  const plist = () => pj.projects.filter(p => gone ? p.state === "gone" : !days || (p.days || 0) >= days).sort((a, b) => byTime ? (b.days || 0) - (a.days || 0) : b.weight - a.weight);
+  const pparts = () => pj.projects.flatMap(p => p.parts).filter(x => x.id && ppick.has(x.id));
+  const psum = () => pparts().reduce((a, x) => a + x.size, 0);
+  const pbtn = () => { $("#aiclean").disabled = !ppick.size; $("#aiclean").textContent = T("web.ai.pick", ppick.size ? size(psum()) : 0); };
+  const prow = (p, x) => `<div class="item">${x.id ? `<input type="checkbox" data-pp="${esc(x.id)}" ${ppick.has(x.id) ? "checked" : ""} ${p.busy ? "disabled" : ""}>` : ""}<div class="grow"><div class="t">${T(`web.ai.p.${x.kind}`)}</div><div class="d">${T(`web.ai.pd.${x.kind}`)}</div>
+      <details class="d"><summary>${T("web.ai.places", x.count)} · ${T("web.ai.where")}</summary>${x.paths.slice(0, 60).map(q => `<div>${esc(q)}</div>`).join("")}${x.count > 60 ? "<div>…</div>" : ""}</details></div>${rv(x.paths[0])}<div class="r">${x.size_text}</div></div>`;
+  const pcard = p => `<div class="card"><div class="row"><div class="grow"><b>${esc(p.name)}</b> ${p.tools.map(t => `<span class="tag gry">${esc(t)}</span>`).join("")}${p.state !== "ok" ? `<span class="tag blu">${T(`web.ai.st.${p.state}`)}</span>` : ""}${p.busy ? `<span class="tag red">${T("web.ai.run")}</span>` : ""}
+      <div class="muted small">${p.last ? T("web.ai.last", p.last, Math.max(0, Math.floor(p.days))) : ""}</div><div class="muted small">${esc(p.folder)}</div>${p.inside ? `<div class="muted small">${T("web.ai.inside", esc(p.inside))}</div>` : ""}</div>${p.state === "ok" ? rv(p.folder, true) : ""}<b>${p.weight_text}</b></div>
+      <div class="list">${p.parts.map(x => prow(p, x)).join("")}</div>${p.nbig ? `<details class="small"><summary>${T("web.ai.files", p.nbig)}</summary><div class="list">${p.big.map(f => `<div class="item"><div class="grow"><div class="d">${esc(f.path)}</div></div>${rv(f.path)}<div class="r">${f.size_text}</div></div>`).join("")}</div></details>` : ""}</div>`;
+  const pdraw = () => {
+    const xs = plist(), tab = (on, k, t) => `<a class="${on ? "on" : ""}" data-pf="${k}">${t}</a>`;
+    $("#res").innerHTML = `<div class="card"><b>${T("web.ai.psum", pj.projects.length)}</b><div class="muted small">${T("web.ai.psums", pj.rebuild_text, pj.records_text)}</div>
+      <div class="seg">${tab(!days && !gone, "0", T("web.ai.f0"))}${[30, 60, 90].map(n => tab(days === n && !gone, n, T("web.ai.fd", n))).join("")}${tab(gone, "gone", T("web.ai.fgone"))}</div>
+      <div class="row"><button class="btn ghost sm" id="psort">${byTime ? T("web.ai.ssize") : T("web.ai.stime")}</button><button class="btn ghost sm" id="pall">${T("web.ai.all")}</button></div></div>` +
+      (xs.length ? xs.slice(0, shown).map(pcard).join("") : emptyBox(T("web.ai.pnone"))) + (xs.length > shown ? `<button class="btn ghost" id="pmore">${T("web.ai.more", Math.min(50, xs.length - shown))}</button>` : "");
+    /* 换了筛选条件，看不见的就不再勾着 */
+    document.querySelectorAll("[data-pf]").forEach(a => a.onclick = () => { gone = a.dataset.pf === "gone"; days = gone ? 0 : +a.dataset.pf; shown = 50; ppick.clear(); pdraw(); });
+    $("#psort").onclick = () => { byTime = !byTime; ppick.clear(); shown = 50; pdraw(); };
+    $("#pall").onclick = () => { xs.slice(0, shown).forEach(p => p.parts.forEach(x => { if (x.kind === "rebuild" && !p.busy) ppick.add(x.id); })); pdraw(); };
+    if ($("#pmore")) $("#pmore").onclick = () => { shown += 50; pdraw(); };
+    document.querySelectorAll("[data-pp]").forEach(c => c.onchange = () => { c.checked ? ppick.add(c.dataset.pp) : ppick.delete(c.dataset.pp); pbtn(); });
+    pbtn();
+  };
+  const pscan = async () => {
+    const r = await busy(T("modules.aitools.p4"), () => api("ai_projects"));
+    if (r.stopped || state.page !== "aislim" || mode !== "proj") return;
+    pj = r; ppick.clear(); pdraw();
+  };
+  const pclean = async () => {
+    const n = pparts().filter(x => x.kind === "records").length;
+    if (!await confirmBox(T("web.ai.q", ppick.size), (n ? T("web.ai.pqr", n) + " " : "") + T("web.ai.pqb", size(psum())), T("web.263"))) return;
+    const r = await busy(T("web.ai.cleaning"), () => api("ai_project_clean", [...ppick])); toast(r.msg, 9000); pscan();
+  };
+  document.querySelectorAll("#aiseg a").forEach(a => a.onclick = () => {
+    mode = a.dataset.m; document.querySelectorAll("#aiseg a").forEach(x => x.classList.toggle("on", x === a));
+    if (mode === "proj") { if (pj) pdraw(); else { $("#res").innerHTML = ""; $("#aiclean").disabled = true; pscan(); } } else if (d) draw(); else { $("#res").innerHTML = ""; $("#aiclean").disabled = true; }
+  });
+  const scan = async () => {
+    if (mode === "proj") return pscan();
+    const r = await busy(T("web.ai.busy"), () => api("ai_scan"));
+    if (r.stopped || state.page !== "aislim" || mode !== "tool") return;
+    d = r; pick.clear(); all().forEach(x => { if (x.checked && !x.tool.running) pick.add(x.id); }); draw();
+  };
+  $("#aigo").onclick = scan;
+  $("#aiclean").onclick = async () => {
+    if (mode === "proj") return pclean();
+    if (!await confirmBox(T("web.ai.q", pick.size), T("web.ai.qb", size(sum())), T("web.263"))) return;
+    const r = await busy(T("web.ai.cleaning"), () => api("ai_clean", [...pick])); toast(r.msg, 9000); scan();
+  };
 };
 
 VIEWS.fixtools = async function () {
@@ -580,10 +659,84 @@ function folderPicker(defaults) {
   return {html, bind, list};
 }
 
+/* 进程体检：先出结果，签名在后台补 */
+VIEWS.proccheck = async function () {
+  page(T("web.pc.page"));
+  let d = null, open = false, run = 0;
+  const here = () => state.page === "proccheck";
+  const act = (x, k, t, cls = "ghost") => `<button class="btn ${cls} sm" data-pa="${k}" data-id="${esc(x.id)}">${t}</button>`;
+  const row = x => {
+    const into = x.into ? T("web.pc.into", x.into.length, esc(x.into.slice(0, 6).join(T("web.pc.sep"))) + (x.into.length > 6 ? "…" : "")) : "";
+    const tags = (x.pids.length > 1 ? `<span class="tag gry">${T("web.pc.n", x.pids.length)}</span>` : "") + (x.denied ? `<span class="tag gry">${T("web.pc.denied")}</span>` : "") +
+      (x.sig === "ok" ? `<span class="tag grn">${T("web.pc.sigok")}</span>` : "") + (x.boot ? `<span class="tag blu">${T("web.pc.boot")}</span>` : "");
+    return `<div class="item pc"><div class="grow"><div class="t">${esc(x.name)}${tags}</div>
+      ${into ? `<div class="d">${into}</div>` : ""}${x.why.length ? `<div class="d pcwhy">${T("web.pc.why", x.why.map(esc).join(T("web.pc.semi")))}</div>` : ""}
+      <div class="d">${[x.product !== x.name && x.product, x.company, x.by.length && T("web.pc.by", x.by.slice(0, 3).join(T("web.pc.sep"))), x.path].filter(Boolean).map(esc).join(" · ")}</div></div>
+      ${x.path ? rv(x.path, x.kind === "part" && x.sig === "ok") : ""}<div class="pcact">${x.path && !x.windows ? act(x, "scan", T("web.pc.scan")) : ""}${x.can_boot_off ? act(x, "boot", T("web.pc.bootoff")) : ""}${x.kind === "part" ? act(x, "un", T("web.pc.un")) : ""}${x.can_end ? act(x, "end", T("web.pc.end")) : ""}</div></div>`;
+  };
+  const draw = () => {
+    const all = [...d.check, ...d.parts, ...d.rest];
+    $("#res").innerHTML = `<div class="card"><div class="row"><div class="grow"><b>${d.check.length ? T("web.pc.sum", d.total, d.check.length) : T("web.pc.sum0", d.total)}</b>
+        <div class="muted small">${d.signed ? T("web.pc.signed") : T("web.pc.signing")}${d.denied ? T("web.pc.deniedn", d.denied) : ""} ${T("web.pc.at", d.at)}</div></div></div></div>
+      ${d.check.length ? `<div class="card"><b>${T("web.pc.g1", d.check.length)}</b><p class="muted small">${T("web.pc.g1s")}</p><div class="list">${d.check.map(row).join("")}</div></div>` : ""}
+      ${d.parts.length ? `<div class="card"><b>${T("web.pc.g2", d.parts.length)}</b><p class="muted small">${T("web.pc.g2s")}</p><div class="list">${d.parts.map(row).join("")}</div></div>` : ""}
+      <div class="card"><details id="pcrest" ${open ? "open" : ""}><summary><b>${T("web.pc.g3", d.rest.length)}</b></summary><div class="list">${d.rest.map(row).join("")}</div></details></div>
+      <p class="muted small">${T("web.pc.limit")}</p>`;
+    $("#pcrest").ontoggle = e => { open = e.target.open; };
+    document.querySelectorAll("[data-pa]").forEach(b => b.onclick = () => go1(all.find(x => x.id === b.dataset.id), b.dataset.pa));
+  };
+  const go1 = async (x, k) => {
+    if (k === "un") { state.find = x.name; go("uninst"); return; }
+    if (k === "scan") { const r = await busy(T("web.pc.scanning", x.name), () => api("proc_defender", x.id)); toast(r.msg, 8000); return; }
+    if (k === "boot") { toast((await api("proc_boot_off", x.id)).msg, 5000); return scan(); }
+    if (!await confirmBox(T("web.pc.endq", esc(x.name)), T("web.pc.endb", x.pids.length), T("web.pc.end"))) return;
+    toast((await api("proc_end", x.id)).msg, 5000); scan();
+  };
+  const scan = async () => {
+    const me = ++run, r = await busy(T("web.pc.busy"), () => api("proc_check"));
+    if (!r.ok || me !== run || !here()) return;
+    d = r; draw();
+    const s = await api("proc_sign").catch(() => null);
+    if (s && s.ok && me === run && here()) { d = s; draw(); }
+  };
+  $("#pcgo").onclick = scan; bindSet();
+  const last = await api("proc_last");   /* 电脑体检刚查过：直接显示，不用再等一遍 */
+  if (last.ok && !run && here()) { d = last; draw(); }
+};
+
 VIEWS.uninst = async function () {
   page(T("web.291"));
   let items = [], sortBy = "name";
   const load = async () => { const r = await busy(T("web.292"), () => api("soft_list")); items = r.items; draw(); };
+  /* 没登记卸载信息的软件：单独一张卡片，和上面共用搜索框 */
+  let extra = null;
+  const loadUn = async () => { const r = await busy(T("web.un.busy"), () => api("unlisted_list")); if (r.stopped) return; extra = r.items || []; draw(); };
+  const drawUn = q => {
+    if (!extra) {
+      $("#ulist").innerHTML = `<div class="card"><div class="row"><div class="grow"><b>${T("web.un.ask")}</b><div class="muted small">${T("web.un.asksub")}</div></div><button class="btn" id="unre">${T("web.un.find")}</button></div></div>`;
+      $("#unre").onclick = loadUn; return;
+    }
+    const xs = extra.filter(x => !q || (x.name + x.company + x.path + x.reason).toLowerCase().includes(q));
+    $("#ulist").innerHTML = `<div class="card"><div class="row"><b>${T("web.un.title", xs.length)}</b><span class="grow"></span><button class="btn ghost sm" id="unre">${T("web.un.again")}</button></div>
+      <p class="muted small">${T("web.un.sub")}</p>` + (xs.length ? `<div class="list">` + xs.map(x => `<div class="item soft"><span class="av" style="background:${col(x.name)}">${esc([...x.name][0] || "?")}</span>
+        <div class="grow"><div class="t">${esc(x.name)}${x.ime ? `<span class="tag blu">${T("web.un.ime")}</span>` : ""}${x.running ? `<span class="tag grn">${T("web.un.run")}</span>` : ""}</div>
+        <div class="d">${T("web.un.why", esc(x.reason))}</div><div class="d">${[x.company, x.path].filter(Boolean).map(esc).join(" · ")}</div></div>
+        ${rv(x.path, x.inside)}<div class="r">${x.size_text}</div>${x.has_uninstaller ? `<button class="btn ghost sm" data-uu="${esc(x.id)}">${T("web.un.uninst")}</button>`
+          : x.tip ? `<button class="btn ghost sm" data-set="language">${T("web.un.set")}</button>`
+          : x.can_remove ? `<button class="btn ghost sm" data-ur="${esc(x.id)}">${T("web.un.remove")}</button>` : `<span class="muted small">${T("web.un.manual")}</span>`}</div>`).join("") + `</div>` : emptyBox(T("web.un.none"))) + `</div>`;
+    $("#unre").onclick = loadUn;
+    const of = id => extra.find(x => x.id === id);
+    document.querySelectorAll("[data-uu]").forEach(b => b.onclick = async () => {
+      const x = of(b.dataset.uu);
+      if (!await confirmBox(T("web.un.uq", esc(x.name)), T("web.un.ub", esc(x.path)), T("web.un.uninst"))) return;
+      const r = await api("unlisted_uninstall", x.id); toast(r.ok ? T("web.un.started") : r.msg, 7000);
+    });
+    document.querySelectorAll("[data-ur]").forEach(b => b.onclick = async () => {
+      const x = of(b.dataset.ur);
+      if (!await confirmBox(T("web.un.rq", esc(x.name)), T("web.un.rb", esc(x.path)), T("web.un.remove"))) return;
+      const r = await busy(T("web.un.rbusy", x.name), () => api("unlisted_remove", x.id)); toast(r.msg, 8000); loadUn();
+    });
+  };
   const col = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},55%,45%)`; };
   const draw = () => {
     const q = $("#q").value.trim().toLowerCase();
@@ -598,6 +751,7 @@ VIEWS.uninst = async function () {
         <div class="grow"><div class="t">${esc(x.name)}${tags}</div><div class="d">${[x.publisher, x.version && T("web.302") + x.version, x.date && T("web.303") + x.date].filter(Boolean).map(esc).join(" · ")}</div></div>
         ${rv(x.location)}<div class="r">${x.size_text || ""}</div>${btn}</div>`;
     }).join("") + "</div>" : emptyBox(q ? T("web.304") : T("web.305"));
+    drawUn(q);
     document.querySelectorAll("[data-un]").forEach(b => b.onclick = () => un(items.find(x => x.key === b.dataset.un)));
     document.querySelectorAll("[data-force]").forEach(b => b.onclick = () => force(items.find(x => x.key === b.dataset.force)));
   };
@@ -637,6 +791,7 @@ VIEWS.uninst = async function () {
   document.querySelectorAll("#sort a").forEach(a => a.onclick = () => {
     document.querySelectorAll("#sort a").forEach(y => y.classList.remove("on")); a.classList.add("on"); sortBy = a.dataset.s; draw();
   });
+  if (state.find) { $("#q").value = state.find; state.find = ""; }
   load();
 };
 
@@ -1208,12 +1363,24 @@ VIEWS.disk = function () {
   $("#dpick").onclick = async () => { const d = await api("pick_folder"); if (d) $("#dpath").value = d; };
   $("#dgo").onclick = async () => {
     const r = await busy(T("web.773"), () => api("disk_scan", $("#dpath").value.trim(), parseFloat($("#dmin").value) || 100));
-    let tab = "tree", crumbs = [r.root.replace(/\\$/, "") || r.root], rows = r.children;
-    const tabs = () => T("web.774", tab === "tree" ? "on" : "", tab === "big" ? "on" : "", r.big.length, tab === "empty" ? "on" : "", r.empty.length);
+    const top = r.root.replace(/\\$/, "") || r.root;
+    let tab = "usage", crumbs = [top], rows = r.children, dived = false;   // dived：从“占用排行”点“看里面”进来的，给个明显的返回
+    const LV = {clean: ["grn", T("web.use.lv_clean")], look: ["amb", T("web.use.lv_look")], keep: ["red", T("web.use.lv_keep")]};
+    const usage = u => `<div class="use-head ${u.odd.length || u.blocked ? "odd" : ""}"><b>${u.odd.length ? T("web.use.odd", u.odd.length, u.odd.map(o => T("web.use.one", esc(o.name), o.size_text)).join(T("web.use.sep")), u.odd_text) : T("web.use.fine")}</b>
+        ${u.odd.map(o => `<div class="d"><a data-into="${esc(o.path)}">${esc(o.path)}</a> · ${o.size_text} · ${esc(o.why)}</div>`).join("")}
+        <div class="d">${u.clean ? T("web.use.clean", u.clean_text) + " · " : ""}${T("web.use.safe")}</div>${u.blocked ? `<div class="d need-admin">${T("web.use.blocked", u.blocked)} <button class="btn sm" data-admin>${T("web.use.admin")}</button></div>` : ""}</div>` +
+      u.items.map(x => `<div class="use-row"><span class="rk">${x.rank || ""}</span><div class="grow">
+        <div class="t">${esc(x.name)}${x.level ? `<span class="tag ${LV[x.level][0]}">${LV[x.level][1]}</span>` : ""}${x.known ? "" : `<span class="tag gry">${T("web.use.unknown")}</span>`}</div>
+        ${x.parts.length ? `<div class="d">${T("web.use.mainly", x.parts.map(p => `${esc(p.name)} ${p.size_text}`).join(T("web.use.sep")))}</div>` : ""}
+        <div class="d">${esc(x.advice)}</div>${x.path ? `<div class="d path" title="${esc(x.paths.join("\n"))}">${esc(x.path)}${x.paths.length > 1 ? T("web.use.more", x.paths.length) : ""}</div>` : ""}</div>
+        <span class="meter"><i style="width:${Math.max(0.5, Math.min(100, 100 * x.size / u.items[0].size))}%"></i></span><span class="sz">${x.size_text}<small>${x.pct}%</small></span>
+        <span class="acts">${x.path && !/\.sys$/i.test(x.path) ? `<button class="btn sm ghost" data-into="${esc(x.path)}">${T("web.use.in")}</button>` : ""}${x.go ? `<button class="btn sm" data-goto="${x.go}">${T("web.use.go")}</button>` : ""}</span></div>`).join("");
+    const tabs = () => T("web.774", tab === "tree" ? "on" : "", tab === "big" ? "on" : "", r.big.length, tab === "empty" ? "on" : "", r.empty.length, tab === "usage" ? "on" : "");
     const draw = () => {
       let body = "";
-      if (tab === "tree") {
-        body = `<div class="crumb">` + crumbs.map((c, i) => `<a data-cr="${i}">${esc(i ? c.split("\\").pop() : c)}</a>`).join(" › ") + `</div>` +
+      if (tab === "usage") body = usage(r.usage);
+      else if (tab === "tree") {
+        body = (dived ? `<a class="use-back" data-back>${T("web.use.back")}</a>` : "") + `<div class="crumb">` + crumbs.map((c, i) => `<a data-cr="${i}">${esc(i ? c.split("\\").pop() : c)}</a>`).join(" › ") + `</div>` +
           (rows.length ? rows.map((x, i) => `<div class="bar-row ${x.has_kids ? "click" : ""}" data-i="${i}"><span class="nm" title="${esc(x.path)}">${x.has_kids ? svg("folder") : ""}${esc(x.name)}</span>
             <span class="meter"><i style="width:${Math.max(0.5, x.pct)}%"></i></span><span class="sz">${x.size_text}</span><span class="pc">${x.pct}%</span>${rv(x.path, x.has_kids)}</div>`).join("") : emptyBox(T("web.775")));
       } else if (tab === "big") {
@@ -1226,7 +1393,19 @@ VIEWS.disk = function () {
           T("web.779") : emptyBox(T("web.780"));
       }
       $("#dres").innerHTML = T("web.781", r.size_text, r.files, tabs(), body);
-      document.querySelectorAll("#dseg a").forEach(a => a.onclick = () => { tab = a.dataset.t; draw(); });
+      document.querySelectorAll("#dseg a").forEach(a => a.onclick = () => { dived = false; tab = a.dataset.t; draw(); });
+      const bk = $("#dres [data-back]"); if (bk) bk.onclick = () => { dived = false; tab = "usage"; draw(); };
+      const ad = $("#dres [data-admin]"); if (ad) ad.onclick = async () => { const x = await api("relaunch_admin"); if (x && !x.ok) toast(x.msg, 5000); };
+      document.querySelectorAll("#dres [data-goto]").forEach(b => b.onclick = async () => {
+        const g = b.dataset.goto;
+        if (g.startsWith("settings:")) { const r = await api("open_settings", g.slice(9)); if (r && !r.ok) toast(r.msg, 6000); }
+        else go(g);
+      });
+      document.querySelectorAll("#dres [data-into]").forEach(b => b.onclick = async () => {
+        // 从最上层一级级走到这个文件夹，上面的路径才能点回去
+        crumbs = [top]; b.dataset.into.slice(top.length).split("\\").filter(Boolean).forEach(n => crumbs.push(crumbs[crumbs.length - 1] + "\\" + n));
+        rows = await api("disk_children", crumbs[crumbs.length - 1]); dived = true; tab = "tree"; draw();
+      });
       document.querySelectorAll("[data-cr]").forEach(a => a.onclick = async () => {
         crumbs = crumbs.slice(0, +a.dataset.cr + 1); rows = await api("disk_children", crumbs[crumbs.length - 1]); draw();
       });
@@ -1241,7 +1420,7 @@ VIEWS.disk = function () {
         const x = await busy(T("web.784"), () => api("disk_recycle", ps));
         toast(T("web.785", x.done, x.freed_text) + (x.errors.length ? T("web.786", x.errors.length) : ""), 4000);
         r.big = r.big.filter(b => !ps.includes(b.path) || x.errors.some(e => e.startsWith(b.path)));
-        r.size_text = x.size_text; r.files = x.files; rows = await api("disk_children", crumbs[crumbs.length - 1]); draw();
+        r.size_text = x.size_text; r.files = x.files; r.usage = x.usage; rows = await api("disk_children", crumbs[crumbs.length - 1]); draw();
       };
       if ($("#erm")) $("#erm").onclick = async () => {
         const ps = [...document.querySelectorAll("[data-e]:checked")].map(c => r.empty[+c.dataset.e]);
@@ -1252,6 +1431,7 @@ VIEWS.disk = function () {
     };
     draw();
   };
+  if (state.focus === "scan") $("#dgo").click();
 };
 
 VIEWS.dupfile = function () {

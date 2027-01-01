@@ -294,3 +294,13 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--g);margin-top:3px
 .qblock{display:flex;gap:10px;align-items:center;margin-top:12px;padding:12px 14px;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;color:#92400e;font-size:14px;line-height:1.6}
 .qblock>i{flex:none;width:22px;height:22px;border-radius:50%;background:#f59e0b;color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center}
 .qblock>span{flex:1}.qblock .btn{flex:none}
+/* 占用排行 */
+.use-head{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px 14px;margin-bottom:10px;line-height:1.7}.use-head.odd{background:#fffbeb;border-color:#fde68a}
+.use-head a{color:var(--g);cursor:pointer;word-break:break-all}.use-head .d,.use-row .d{font-size:12.5px;color:var(--mut)}
+.use-row{display:flex;align-items:center;gap:12px;padding:11px 6px;border-bottom:1px solid var(--line)}.use-row:last-child{border-bottom:0}
+.use-head .need-admin{margin-top:6px;color:#92400e;font-weight:600}
+.use-back{display:block;color:var(--g);font-weight:600;cursor:pointer;margin-bottom:8px}.use-back:hover{text-decoration:underline}
+.use-row .rk{width:22px;flex:none;text-align:center;font-weight:700;color:var(--mut)}.use-row .grow{min-width:0}.use-row .t{font-weight:600}.use-row .path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75}
+.use-row .meter{width:90px;flex:none;height:8px;background:#eef2f5;border-radius:5px;overflow:hidden}.use-row .meter i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#14b8a6);border-radius:5px}
+.use-row .sz{width:74px;flex:none;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.use-row .sz small{display:block;font-weight:400;font-size:11.5px;color:var(--mut)}.use-row .acts{width:186px;flex:none;display:flex;gap:6px;justify-content:flex-end}
+.pcwhy{color:#92400e!important}.pcact{display:flex;gap:6px;flex:none}.item.pc{align-items:center}

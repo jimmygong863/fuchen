@@ -56,8 +56,22 @@ class SimFixMixin:
                 os.makedirs(self.host_path(u["drive"] + "\\"), exist_ok=True)
         return d["fix"]
 
+    def file_info(self, path):
+        return dict(self.fx.get("file_info", {}).get(path.lower(), {}))
+
     def processes(self):
         return [dict(p) for p in self.fx["procs"]]
+
+    def proc_scan(self, tick=None):
+        base = {"ppid": 0, "start": 0, "denied": False, "modules": [], "inmem": 0}
+        return {"procs": [{**base, **p} for p in self.fx["procs"]], "hidden": [dict(h) for h in self.fx.get("hidden", [])]}
+
+    def signature(self, path):
+        return dict(self.fx.get("sigs", {}).get(path.lower(), {"state": "ok", "signer": ""}))
+
+    def defender_scan(self, path):
+        self._dlog(f"defender scan {path}")
+        return self.fx.get("defender", "clean")
 
     def who_locks(self, paths):
         procs = {p["pid"]: p for p in self.fx["procs"]}
@@ -224,7 +238,7 @@ class SimFixMixin:
             self.fx.setdefault("killed", []).append(pid)
             return
         p = next((x for x in self.fx["procs"] if x["pid"] == pid), None)
-        if p and p["name"].lower() in ("system", "svchost.exe", "csrss.exe"):
+        if p and p["name"].lower() in ("system", "svchost.exe", "csrss.exe") and not (":" in p["exe"] and not p["exe"].lower().startswith("c:\\windows\\")):
             raise RuntimeError(f"{p['name']} 是系统必需的程序，不能结束")
         self.fx["procs"] = [x for x in self.fx["procs"] if x["pid"] != pid]
         for k in list(self.fx["locks"]):

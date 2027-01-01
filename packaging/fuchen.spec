@@ -7,6 +7,12 @@ import os
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 ICON = os.path.join(SPECPATH, "icon.ico")
 
+# AI 工具规则库：先检查，再压缩成模块放进 exe（规则有错就停止打包）
+import sys
+sys.path.insert(0, ROOT)
+from winclean import rules
+PACKED = rules.write_packed()
+
 a = Analysis(
     [os.path.join(ROOT, "launcher.py")],
     pathex=[ROOT],
@@ -26,5 +32,6 @@ exe = EXE(
     icon=ICON if os.path.exists(ICON) else None,
     version=os.path.join(SPECPATH, "version_info.txt"),
     manifest=os.path.join(SPECPATH, "fuchen.manifest"),
-    uac_admin=False,
+    uac_admin=True,
 )
+os.remove(PACKED)     # 只是打包用的中间文件

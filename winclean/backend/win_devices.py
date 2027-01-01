@@ -27,6 +27,7 @@ POWER = {  # 我们的名字 -> (powercfg 子组, 设置)
 
 # 允许打开的系统设置页（只开这些，不接受任意命令）
 SETTINGS = {
+    "taskmgr": ["explorer", "C:\\Windows\\System32\\taskmgr.exe"],
     "power": ["explorer", "ms-settings:powersleep"],
     "power_old": ["control", "powercfg.cpl"],
     "screensaver": ["control", "desk.cpl,,@screensaver"],
@@ -47,6 +48,7 @@ SETTINGS = {
     "nightlight": ["explorer", "ms-settings:nightlight"],
     "defaultapps": ["explorer", "ms-settings:defaultapps"],
     "optupdates": ["explorer", "ms-settings:windowsupdate-optionalupdates"],
+    "defender_history": ["explorer", "windowsdefender://threat/"],      # 病毒和威胁防护（里面有“保护历史记录”和“管理设置 → 排除项”）
     "snip_store": ["explorer", "ms-windows-store://pdp/?productid=9MZ95KL8MR0L"],
 }
 

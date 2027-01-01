@@ -49,13 +49,16 @@ class WinFixMixin:
         psapi.EnumProcesses(arr, ctypes.sizeof(arr), ctypes.byref(got))
         buf = ctypes.create_unicode_buffer(1024)
         out = []
+        from .win_proc import parents
+        up = parents()
         for pid in arr[:got.value // 4]:
             h = k32.OpenProcess(0x1000, False, pid)
             if not h:
                 continue
             n = w.DWORD(1024)
             if k32.QueryFullProcessImageNameW(w.HANDLE(h), 0, buf, ctypes.byref(n)):
-                out.append({"pid": int(pid), "name": os.path.basename(buf.value), "exe": buf.value})
+                out.append({"pid": int(pid), "name": os.path.basename(buf.value), "exe": buf.value,
+                            "ppid": up.get(int(pid), (0, ""))[0]})
             k32.CloseHandle(w.HANDLE(h))
         return out
 
@@ -63,7 +66,9 @@ class WinFixMixin:
         info = next((p for p in self.processes() if p["pid"] == pid), None)
         if info is None:
             return
-        if info["name"].lower() in CRITICAL or pid in (0, 4, os.getpid()):
+        # 只认 Windows 文件夹里的：别处的“svchost.exe”是冒充的，可以结束
+        real = info["exe"].lower().startswith(os.environ.get("SystemRoot", "C:\\Windows").lower() + "\\")
+        if (real and info["name"].lower() in CRITICAL) or pid in (0, 4, os.getpid()):
             raise RuntimeError(tr("backend.win_fix.1", info['name']))
         k32 = ctypes.windll.kernel32
         k32.OpenProcess.restype = w.HANDLE

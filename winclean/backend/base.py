@@ -199,6 +199,14 @@ class Backend(abc.ABC):
         """在资源管理器里显示：默认打开所在文件夹并选中它；inside=True 且是文件夹时直接打开这个文件夹。只看不改。"""
         raise NotImplementedError
 
+    def explorer_blocked(self, folder: str) -> bool:
+        """资源管理器打不开这个文件夹吗（Windows 锁着的）。拂尘是管理员身份，自己能看不代表资源管理器能看。"""
+        return False
+
+    def file_info(self, path: str) -> dict:
+        """程序文件自带的说明：{"product": 产品名, "company": 厂商}。没有就是空的。"""
+        return {}
+
     def launch(self, cmd: str) -> int:
         """运行一个程序（卸载程序），像双击一样：需要管理员时会弹 UAC。返回进程句柄（0 = 拿不到）。
         用户在 UAC 里点了“否”时抛 PermissionError。"""
@@ -241,8 +249,21 @@ class Backend(abc.ABC):
 
     # ---------- 各类小毛病修复 ----------
     def processes(self) -> list[dict]:
-        """[{pid, name, exe}]"""
+        """[{pid, name, exe, ppid}]"""
         return []
+
+    def proc_scan(self, tick=None) -> dict:
+        """进程明细：{"procs": [{pid, ppid, name, exe, start, denied, modules, inmem}], "hidden": [{pid, exe}]}。
+        denied=系统不让看内部；inmem=普通内存里藏着几个完整程序；tick(比例, 名字) 报进度。"""
+        return {"procs": [], "hidden": []}
+
+    def signature(self, path: str) -> dict:
+        """数字签名：{"state": ok/none/bad/changed/missing, "signer": 签名者}"""
+        return {"state": "unknown", "signer": ""}
+
+    def defender_scan(self, path: str) -> str:
+        """让 Windows 自带杀毒查一个文件或文件夹，只查不删：clean/threat/failed/unavailable"""
+        return "unavailable"
 
     def end_process(self, pid: int) -> None:
         raise NotImplementedError

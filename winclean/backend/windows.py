@@ -20,6 +20,7 @@ import urllib.request
 from .win_devices import WinDevicesMixin  # noqa: E402
 from .win_files import WinFilesMixin, WinMoveMixin  # noqa: E402
 from .win_fix import WinFixMixin, WinInfoMixin  # noqa: E402
+from .win_proc import WinProcMixin  # noqa: E402
 import winreg  # type: ignore  # noqa: E402  (仅 Windows)
 
 from .base import Backend, norm_key
@@ -56,7 +57,7 @@ def _run(args: list[str], timeout: int = 60) -> str:
     return out
 
 
-class WindowsBackend(WinInfoMixin, WinFixMixin, WinMoveMixin, WinFilesMixin, WinDevicesMixin, Backend):
+class WindowsBackend(WinProcMixin, WinInfoMixin, WinFixMixin, WinMoveMixin, WinFilesMixin, WinDevicesMixin, Backend):
     name = "windows"
 
     # ---------- 注册表 ----------
@@ -360,6 +361,70 @@ class WindowsBackend(WinInfoMixin, WinFixMixin, WinMoveMixin, WinFilesMixin, Win
         else:
             # explorer 的 /select 参数必须写成 /select,"路径"（逗号后面紧跟路径），所以用整串命令
             subprocess.Popen(f'explorer /select,"{path}"')
+
+    def explorer_blocked(self, folder):
+        """资源管理器是普通权限运行的：临时换成普通权限的身份试着打开一下。出任何意外都当成能打开。"""
+        from ctypes import wintypes as w
+        k, a = ctypes.WinDLL("kernel32"), ctypes.WinDLL("advapi32")
+        k.GetCurrentProcess.restype = w.HANDLE
+        k.CloseHandle.argtypes = [w.HANDLE]
+        a.OpenProcessToken.argtypes = [w.HANDLE, w.DWORD, ctypes.POINTER(w.HANDLE)]
+        a.GetTokenInformation.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.POINTER(w.DWORD)]
+        a.CreateRestrictedToken.argtypes = [w.HANDLE, w.DWORD, w.DWORD, ctypes.c_void_p, w.DWORD, ctypes.c_void_p,
+                                            w.DWORD, ctypes.c_void_p, ctypes.POINTER(w.HANDLE)]
+        a.ImpersonateLoggedOnUser.argtypes = [w.HANDLE]
+        full, low, switched = w.HANDLE(), w.HANDLE(), False
+        try:
+            if not a.OpenProcessToken(k.GetCurrentProcess(), 0xF01FF, ctypes.byref(full)):
+                return False
+            kind, n = w.DWORD(), w.DWORD()
+            a.GetTokenInformation(full, 18, ctypes.byref(kind), 4, ctypes.byref(n))   # TokenElevationType
+            if kind.value == 2:      # 2 = UAC 提升过的管理员。没开 UAC 的电脑上资源管理器和拂尘权限一样，不用换
+                # DISABLE_MAX_PRIVILEGE | LUA_TOKEN
+                if not a.CreateRestrictedToken(full, 0x1 | 0x4, 0, None, 0, None, 0, None, ctypes.byref(low)):
+                    return False
+                switched = bool(a.ImpersonateLoggedOnUser(low))
+                if not switched:
+                    return False
+            try:
+                os.scandir(folder).close()
+                return False
+            except PermissionError:
+                return True
+            except OSError:
+                return False
+        finally:
+            if switched:
+                a.RevertToSelf()
+            for h in (full, low):
+                if h:
+                    k.CloseHandle(h)
+
+    def file_info(self, path):
+        from ctypes import wintypes as w
+        v = ctypes.WinDLL("version")
+        v.GetFileVersionInfoSizeW.argtypes = [w.LPCWSTR, ctypes.POINTER(w.DWORD)]
+        v.GetFileVersionInfoW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, ctypes.c_void_p]
+        v.VerQueryValueW.argtypes = [ctypes.c_void_p, w.LPCWSTR, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(w.UINT)]
+        n = v.GetFileVersionInfoSizeW(path, None)
+        if not n:
+            return {}
+        buf = ctypes.create_string_buffer(n)
+        if not v.GetFileVersionInfoW(path, 0, n, buf):
+            return {}
+        p, size = ctypes.c_void_p(), w.UINT()
+        langs = []
+        if v.VerQueryValueW(buf, "\\VarFileInfo\\Translation", ctypes.byref(p), ctypes.byref(size)) and size.value >= 4:
+            a = ctypes.cast(p, ctypes.POINTER(w.WORD))
+            langs = [f"{a[i]:04x}{a[i + 1]:04x}" for i in range(0, size.value // 2 - 1, 2)]
+        out = {}
+        for key, name in (("product", "ProductName"), ("company", "CompanyName")):
+            for lang in langs + ["080404b0", "040904b0", "040904e4"]:
+                if v.VerQueryValueW(buf, f"\\StringFileInfo\\{lang}\\{name}", ctypes.byref(p), ctypes.byref(size)) and size.value:
+                    out[key] = ctypes.wstring_at(p).strip()
+                    if out[key]:
+                        break
+        return out
 
     def open_file(self, path):
         os.startfile(path)

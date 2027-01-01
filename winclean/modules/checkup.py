@@ -11,6 +11,7 @@
   启用的启动项过多(>12)     -5
   失效右键菜单项            每项 -1（最多 -4）
   浏览器主页/搜索被劫持      每项 -5（最多 -15）
+  冒充系统的、藏起来的进程  每项 -10（最多 -20）；其余可疑进程只提醒不扣分
 """
 from __future__ import annotations
 
@@ -39,6 +40,7 @@ class CheckResult:
     findings: dict[str, list[Finding]] = field(default_factory=dict)
     connectivity: dict = field(default_factory=dict)
     seconds: float = 0.0
+    proc: object = None     # 进程体检的结果，点进去直接看，不用再查一遍
 
     @property
     def grade(self) -> str:
@@ -59,21 +61,30 @@ def run_checkup(be: Backend, progress=None, data_dir: str | None = None) -> Chec
     from .contextmenu import ContextMenuCleaner
     from .browser import BrowserGuard
     from .sysrepair import SystemRepair
+    from .proccheck import ProcCheck
 
     t0 = time.time()
     res = CheckResult(100)
     steps = [("network", tr("modules.checkup.5"), NetworkRepair), ("startup", tr("modules.checkup.6"), StartupManager),
              ("junk", tr("modules.checkup.7"), JunkCleaner), ("registry", tr("modules.checkup.8"), RegistryCleaner),
              ("contextmenu", tr("modules.checkup.9"), ContextMenuCleaner), ("browser", tr("modules.checkup.10"), BrowserGuard),
-             ("sysrepair", tr("modules.checkup.11"), SystemRepair)]
+             ("sysrepair", tr("modules.checkup.11"), SystemRepair), ("proccheck", tr("modules.checkup.proc"), ProcCheck)]
     for i, (key, label, cls) in enumerate(_P.track(steps)):
         if progress:
             progress(i / len(steps), label)
         _P.set_text(label)
         try:
-            res.findings[key] = cls(be).scan()
+            if key == "proccheck":
+                c = cls(be)
+                c.scan()
+                _P.set_text(tr("modules.checkup.procsign"))
+                c.sign()
+                res.proc = c
+            else:
+                res.findings[key] = cls(be).scan()
         except Exception as e:  # noqa: BLE001  某一项失败不影响整体体检
-            res.findings[key] = []
+            if key != "proccheck":
+                res.findings[key] = []
             res.items.append(CheckItem(key, "warn", tr("modules.checkup.12", label, e)))
     if progress:
         progress(1.0, tr("modules.checkup.13"))
@@ -143,6 +154,17 @@ def run_checkup(be: Backend, progress=None, data_dir: str | None = None) -> Chec
             + ("…" if len(sr_sel) > 2 else ""), min(15, 5 * len(sr_sel)))
     elif sr:
         add("sysrepair", "warn", tr("modules.checkup.29", len(sr)), 0)
+
+    # 进程：只报结论，不参与一键修复（结束进程可能丢没保存的内容）
+    if res.proc:
+        bad = res.proc.view()["check"]
+        clear = [x for x in bad if x["clear"]]
+        if bad:
+            names = [x["name"] for x in clear + [x for x in bad if not x["clear"]]]
+            add("proccheck", "danger" if clear else "warn", tr("modules.checkup.procbad", len(bad)) + tr("modules.checkup.19").join(names[:3])
+                + ("…" if len(names) > 3 else ""), min(20, 10 * len(clear)))
+        else:
+            add("proccheck", "ok", tr("modules.checkup.procok"), 0)
 
     # 去广告开关被 Windows 大更新改回（只提示，不扣分）
     if data_dir:

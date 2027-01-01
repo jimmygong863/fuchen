@@ -234,4 +234,7 @@ class SimDevicesMixin:
         self.dev["hotspot"].update(ssid=ssid, password=password)
 
     def open_settings(self, name):
+        from .win_devices import SETTINGS
+        if name not in SETTINGS:
+            raise ValueError(name)
         self._dlog(f"open settings {name}")

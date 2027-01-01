@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from ..i18n import tr
 
+from itertools import chain
 import heapq
 import os
 import re
@@ -39,8 +40,40 @@ def on_disk_size(path: str, st: os.stat_result) -> int:
         return st.st_size
     if attrs & (_OFFLINE | _RECALL_OPEN | _RECALL_DATA) and not attrs & (_SPARSE | _COMPRESSED):
         return 0  # 仅在线的云文件：不在本机（不去读，免得触发下载）
+    return _ask_size(path, st.st_size)
+
+
+_WOF_MIN = 64 * 1024
+_CLUSTER = 4096                               # 磁盘最小一格；不超过一格的文件压缩了也省不出空间
+_ASKERS = 8                                   # 同时问几个文件
+
+
+def needs_asking(st: os.stat_result) -> bool:
+    attrs = getattr(st, "st_file_attributes", 0)
+    return not attrs & (_OFFLINE | _RECALL_OPEN | _RECALL_DATA) and (
+        st.st_size >= _WOF_MIN or st.st_size > _CLUSTER and bool(attrs & (_SPARSE | _COMPRESSED)))
+
+
+def real_size(path: str, default: int) -> tuple:
+    """扫描时用：比 on_disk_size 多看两件事，不然 C:\\Windows 会多算出一倍。返回 (硬链接编号或 None, 大小)。
+    - 硬链接：同一个文件在好几个文件夹里都看得到（WinSxS 和 System32、多个版本的 Edge），调用方只算第一次；
+    - 系统压缩（CompactOS）：程序文件压缩存放，属性里看不出来，要问系统实际占多少。
+    逐个问很慢，所以小于 64 KB 又没标压缩的文件不问（影响很小），其余的几个线程同时问。"""
+    link = None
+    if default >= _WOF_MIN:
+        try:
+            full = os.stat(path, follow_symlinks=False)
+            if full.st_nlink > 1:
+                link = (full.st_dev, full.st_ino)
+        except OSError:
+            pass
+    return link, _ask_size(path, default)
+
+
+def _ask_size(path: str, default: int) -> int:
+    """问 Windows 这个文件实际占多少空间；问不到就用名义大小。"""
     if os.name != "nt":
-        return st.st_size
+        return default
     try:
         import ctypes
         from ctypes import wintypes
@@ -49,17 +82,20 @@ def on_disk_size(path: str, st: os.stat_result) -> int:
         f.restype = wintypes.DWORD
         hi = wintypes.DWORD(0)
         lo = f(path, ctypes.byref(hi))
-        if lo == 0xFFFFFFFF and ctypes.GetLastError():
-            return st.st_size
+        if lo == 0xFFFFFFFF:           # 出错（或极少见的正好这么大）：不冒险，用名义大小
+            return default
         return (hi.value << 32) | lo
     except Exception:  # noqa: BLE001
-        return st.st_size
+        return default
 
 
 def _is_link(entry: os.DirEntry) -> bool:
+    # 用列目录时系统已经给的信息；os.path.isjunction 会把每个文件重新打开一次，整盘扫描要多花两分钟
     try:
         if entry.is_symlink():
             return True
+        if hasattr(entry, "is_junction"):      # Python 3.12 起才有
+            return entry.is_junction()
         isj = getattr(os.path, "isjunction", None)
         return bool(isj and isj(entry.path))
     except OSError:
@@ -77,6 +113,7 @@ class DiskScanner:
         self.big: list[tuple[int, str]] = []
         self.empty: list[str] = []
         self.errors = 0
+        self._ask: list = []                             # 要问真实大小的文件：(所在文件夹, 文件名, 路径, 名义大小)
 
     def scan(self, winroot: str, min_big_mb: float = 100, top: int = 200, progress=None, should_stop=None) -> dict:
         winroot = winroot.rstrip("\\") + ("\\" if re.match(r"^[a-zA-Z]:$", winroot.rstrip("\\")) else "")
@@ -85,10 +122,55 @@ class DiskScanner:
         self._prog, self._stop, self._n = progress, should_stop, 0
         self._real = getattr(self.be, "name", "") == "windows"
         _P.set_text(tr("modules.diskspace.1", winroot))
-        size, files, _ = self._walk(winroot.rstrip("\\") or winroot, self.be.host_path(winroot))
         self.root = winroot.rstrip("\\")
+        _size, files, _ = self._walk(self.root or winroot, self.be.host_path(winroot))
+        self._settle()
+        size = self.sizes.get(self.root.lower(), (0, 0))[0]
         self.big.sort(reverse=True)
         return {"root": winroot, "size": size, "files": files, "errors": self.errors}
+
+    def _note_big(self, sz: int, path: str) -> None:
+        if sz < self._min:
+            return
+        if len(self.big) < self._top:
+            heapq.heappush(self.big, (sz, path))
+        else:
+            heapq.heappushpop(self.big, (sz, path))
+
+    def _settle(self) -> None:
+        """把刚才按名义大小记的文件改成真实占用，硬链接只算第一次，再把差额减到上面每一层。"""
+        from concurrent.futures import ThreadPoolExecutor
+        todo, self._ask = self._ask, []
+        less: dict[str, int] = {}
+        seen = set()
+        step = 4000
+
+        def ask(group):
+            return [real_size(t[2], t[3]) for t in group]
+        with ThreadPoolExecutor(_ASKERS) as pool:
+            for i in range(0, len(todo), step):
+                if self._stop and self._stop():
+                    return
+                part = todo[i:i + step]
+                groups = [part[j:j + 50] for j in range(0, len(part), 50)]
+                _P.note(part[0][0])
+                for (wp, name, _hp, size), (link, sz) in zip(part, chain.from_iterable(pool.map(ask, groups))):
+                    if link and link in seen:
+                        sz = 0
+                    elif link:
+                        seen.add(link)
+                    self._note_big(sz, wp + "\\" + name)
+                    if sz != size:
+                        k = wp.lower()
+                        less[k] = less.get(k, 0) + size - sz
+        # sizes 是先里后外记下的，照这个顺序把差额一层层往上带
+        up = {c: k for k, cs in self.kids.items() for c in cs}
+        for k in list(self.sizes):
+            d = less.get(k, 0)
+            if d:
+                self.sizes[k] = (self.sizes[k][0] - d, self.sizes[k][1])
+                if k in up:
+                    less[up[k]] = less.get(up[k], 0) + d
 
     def _walk(self, wp: str, hp: str):
         """返回 (大小, 文件数, 是否空)；空 = 整棵子树没有文件。"""
@@ -110,15 +192,15 @@ class DiskScanner:
                 elif e.is_file(follow_symlinks=False):
                     st = e.stat(follow_symlinks=False)
                     # 真机按真实占用算；模拟环境里用稀疏文件“假装”大文件，按名义大小算
-                    sz = on_disk_size(e.path, st) if self._real else st.st_size
-                    total += sz
                     nfiles += 1
-                    if sz >= self._min:
-                        item = (sz, wp + "\\" + e.name)
-                        if len(self.big) < self._top:
-                            heapq.heappush(self.big, item)
-                        else:
-                            heapq.heappushpop(self.big, item)
+                    if self._real and needs_asking(st):   # 先按名义大小记上，走完再统一问、统一改
+                        self._ask.append((wp, e.name, e.path, st.st_size))
+                        total += st.st_size
+                        continue
+                    small = st.st_size <= _CLUSTER and not getattr(st, "st_file_attributes", 0) & (_OFFLINE | _RECALL_OPEN | _RECALL_DATA)
+                    sz = on_disk_size(e.path, st) if self._real and not small else st.st_size
+                    total += sz
+                    self._note_big(sz, wp + "\\" + e.name)
             except OSError:
                 self.errors += 1
         self._n += 1
@@ -133,7 +215,8 @@ class DiskScanner:
             s, n, emp = self._walk(cw, e.path)
             total += s
             nfiles += n
-            kids.append(cw.lower())
+            if cw.lower() in self.sizes:       # 没权限读的文件夹（如 System Volume Information）没有大小，不列进来
+                kids.append(cw.lower())
             if emp:
                 empties.append(cw)
         key = wp.lower()

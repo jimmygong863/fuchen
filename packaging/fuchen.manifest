@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- asInvoker：普通权限启动，不强制弹 UAC；需要时在界面里点“以管理员身份重新启动” -->
+<!-- requireAdministrator：双击就以管理员身份运行（Windows 会问一次“是否允许”），不用进界面再切换 -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security><requestedPrivileges>
-      <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+      <requestedExecutionLevel level="requireAdministrator" uiAccess="false"/>
     </requestedPrivileges></security>
   </trustInfo>
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
