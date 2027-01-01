@@ -4,6 +4,12 @@
 
 > 绿色承诺：删掉 exe 和旁边的 `拂尘数据` 文件夹就等于彻底卸载。
 
+## 公开构建（Build in Public）
+
+拂尘是一个 build in public 项目：开发进度、功能取舍、真机踩坑和清理前后对比，都在 X 上公开记录 —— [@gong_jianx54415](https://x.com/gong_jianx54415)。功能建议和反馈也欢迎直接在 X 上说，开发者本人（杀毒软件出身）会看每一条。
+
+Built in public — follow the journey, get release notes and before/after demos on X: [@gong_jianx54415](https://x.com/gong_jianx54415).
+
 ## 下载
 
 到 [Releases](https://github.com/jimmygong863/fuchen/releases/latest) 下载 `Fuvo.exe`（拂尘），双击即可运行，无需安装。
